@@ -1,5 +1,6 @@
 <!-- 월 근무표 -->
 <script setup lang="ts">
+import { leaveCellClass, leaveTitle, leaveTypeShortLabel } from '@/domains/leave/leave.types'
 import { computed, ref, watch } from 'vue'
 import { getErrorMessage } from '@/shared/api/error'
 import { todayString } from '@/shared/utils/date'
@@ -95,6 +96,9 @@ function cellTitle(name: string, day: number, cell: DutyCell): string {
   if (cell.startChanged) {
     parts.push('· 이날부터 새 시작점')
   }
+  if (cell.leaveType) {
+    parts.push(leaveTitle(cell.leaveType, cell.leaveConfirmed))
+  }
   return parts.join(' ')
 }
 </script>
@@ -117,6 +121,8 @@ function cellTitle(name: string, day: number, cell: DutyCell): string {
         </span>
         <span class="rounded px-2 py-1 text-muted">· = 미설정</span>
         <span class="rounded border-l-3 border-l-primary px-2 py-1 text-muted">시작점 변경</span>
+        <span class="rounded px-2 py-1" :class="leaveCellClass(true)">선·위·연 = 휴무 확정</span>
+        <span class="rounded px-2 py-1" :class="leaveCellClass(false)">신청 중</span>
       </div>
     </div>
 
@@ -156,13 +162,17 @@ function cellTitle(name: string, day: number, cell: DutyCell): string {
             <div
               class="flex h-7 items-center justify-center rounded"
               :class="[
-                  cell.shift ? shiftCellClass[cell.shift] : 'text-muted',
+                  cell.leaveType
+                      ? leaveCellClass(cell.leaveConfirmed)
+                      : cell.shift
+                        ? shiftCellClass[cell.shift]
+                        : 'text-muted',
                   { 'outline-2 -outline-offset-2 outline-ink': cell.overridden },
                   { 'border-l-3 border-l-primary': cell.startChanged },
                 ]"
               :title="cellTitle(row.name, index + 1, cell)"
             >
-              {{ cell.shift ? shiftShortLabel[cell.shift] : '·' }}
+              {{ cell.leaveType ? leaveTypeShortLabel[cell.leaveType] : cell.shift ? shiftShortLabel[cell.shift] : '·' }}
             </div>
           </td>
         </tr>

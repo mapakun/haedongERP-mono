@@ -1,5 +1,6 @@
 <!-- 노선 근무표: 배차계획 엑셀의 노선 시트처럼 노선별로 기사를 배치하고, 근무는 근무표 데이터를 그대로 보여준다 -->
 <script setup lang="ts">
+import { leaveCellClass, leaveTitle, leaveTypeShortLabel } from '@/domains/leave/leave.types'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getErrorMessage } from '@/shared/api/error'
 import { todayString } from '@/shared/utils/date'
@@ -155,6 +156,9 @@ function cellTitle(name: string, day: number, cell: DutyCell): string {
   }
   if (cell.startChanged) {
     parts.push('· 이날부터 새 시작점')
+  }
+  if (cell.leaveType) {
+    parts.push(leaveTitle(cell.leaveType, cell.leaveConfirmed))
   }
   parts.push('· 눌러서 시작점 변경')
   return parts.join(' ')
@@ -381,6 +385,8 @@ async function initialize(kind: 'previous' | 'vehicles') {
         </span>
         <span class="rounded px-2 py-1 text-muted">· = 미설정</span>
         <span class="rounded border-l-3 border-l-primary px-2 py-1 text-muted">시작점 변경</span>
+        <span class="rounded px-2 py-1" :class="leaveCellClass(true)">선·위·연 = 휴무 확정</span>
+        <span class="rounded px-2 py-1" :class="leaveCellClass(false)">신청 중</span>
       </div>
     </div>
 
@@ -487,14 +493,18 @@ async function initialize(kind: 'previous' | 'vehicles') {
                   type="button"
                   class="flex h-7 w-full cursor-pointer items-center justify-center rounded"
                   :class="[
-                      cell.shift ? shiftCellClass[cell.shift] : 'text-muted',
+                      cell.leaveType
+                      ? leaveCellClass(cell.leaveConfirmed)
+                      : cell.shift
+                        ? shiftCellClass[cell.shift]
+                        : 'text-muted',
                       { 'outline-2 -outline-offset-2 outline-ink': cell.overridden },
                       { 'border-l-3 border-l-primary': cell.startChanged },
                     ]"
                   :title="cellTitle(row.employeeName, index + 1, cell)"
                   @click="openStart(row, index + 1)"
                 >
-                  {{ cell.shift ? shiftShortLabel[cell.shift] : '·' }}
+                  {{ cell.leaveType ? leaveTypeShortLabel[cell.leaveType] : cell.shift ? shiftShortLabel[cell.shift] : '·' }}
                 </button>
               </td>
             </template>

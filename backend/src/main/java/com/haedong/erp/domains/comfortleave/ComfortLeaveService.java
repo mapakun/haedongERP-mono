@@ -2,6 +2,7 @@ package com.haedong.erp.domains.comfortleave;
 
 import com.haedong.erp.common.BusinessException;
 import com.haedong.erp.domains.auth.LoginUser;
+import com.haedong.erp.domains.comfortleave.dto.ComfortBalance;
 import com.haedong.erp.domains.comfortleave.dto.ComfortContractRow;
 import com.haedong.erp.domains.comfortleave.dto.ComfortLeaveResponse;
 import com.haedong.erp.domains.comfortleave.dto.ComfortMemberRow;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -90,6 +92,28 @@ public class ComfortLeaveService {
         }
 
         return new ComfortLeaveResponse(year, today, regulars, contractRows, monthlySummary(year, today, regulars));
+    }
+
+    /**
+     * 휴무신청용: 그 날짜 기준 위로휴가 잔여. 촉탁 계약 기간 안이면 그 계약으로, 아니면 정규직 그해 기준.
+     * 위로휴가 대상자가 아니면 빈 값
+     */
+    @Transactional(readOnly = true)
+    public Optional<ComfortBalance> balanceOn(String employeeName, LocalDate date) {
+        ComfortLeaveResponse year = findYear(date.getYear());
+        Optional<ComfortBalance> contract = year.contracts().stream()
+                .filter(row -> row.name().equals(employeeName))
+                .filter(row -> !row.startDate().isAfter(date) && !row.endDate().isBefore(date))
+                .findFirst()
+                .map(row -> new ComfortBalance(row.remaining(), row.startDate(), row.endDate()));
+        if (contract.isPresent()) {
+            return contract;
+        }
+        return year.regulars().stream()
+                .filter(row -> row.name().equals(employeeName))
+                .findFirst()
+                .map(row -> new ComfortBalance(row.remaining(),
+                        LocalDate.of(date.getYear(), 1, 1), LocalDate.of(date.getYear(), 12, 31)));
     }
 
     /**

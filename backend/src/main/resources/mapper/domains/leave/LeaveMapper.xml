@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.haedong.erp.domains.leave.LeaveMapper">
+
+    <!-- ========== 차수 일정 ========== -->
+
+    <select id="findRounds" resultType="com.haedong.erp.domains.leave.LeaveRound">
+        SELECT r.round_no, r.open_at, r.close_at, r.confirmed_at, e.name AS confirmed_by_name
+        FROM hd_leave_round r
+                 LEFT JOIN hd_employee e ON e.id = r.confirmed_by
+        WHERE r.leave_month = #{leaveMonth}
+        ORDER BY r.round_no
+    </select>
+
+    <select id="lockRound" resultType="java.lang.Integer">
+        SELECT round_no
+        FROM hd_leave_round
+        WHERE leave_month = #{leaveMonth}
+          AND round_no = #{roundNo}
+        FOR UPDATE
+    </select>
+
+    <insert id="upsertRound">
+        INSERT INTO hd_leave_round (leave_month, round_no, open_at, close_at)
+        VALUES (#{leaveMonth}, #{roundNo}, #{openAt}, #{closeAt})
+        ON CONFLICT (leave_month, round_no) DO UPDATE
+            SET open_at    = EXCLUDED.open_at,
+                close_at   = EXCLUDED.close_at,
+                updated_at = now()
+    </insert>
+
+    <delete id="deleteRound">
+        DELETE FROM hd_leave_round
+        WHERE leave_month = #{leaveMonth}
+          AND round_no = #{roundNo}
+    </delete>
+
+    <update id="confirmRound">
+        UPDATE hd_leave_round
+        SET confirmed_at = now(),
+            confirmed_by = #{confirmedBy},
+            updated_at   = now()
+        WHERE leave_month = #{leaveMonth}
+          AND round_no = #{roundNo}
+    </update>
+
+    <select id="countRequestsInRound" resultType="int">
+        SELECT COUNT(*)
+        FROM hd_leave_request
+        WHERE work_date BETWEEN #{from} AND #{to}
+          AND round_no = #{roundNo}
+    </select>
+
+    <!-- ========== TO ========== -->
+
+    <select id="findQuotas" resultType="com.haedong.erp.domains.leave.LeaveQuota">
+        SELECT work_date, quota
+        FROM hd_leave_quota
+        WHERE work_date BETWEEN #{from} AND #{to}
+        ORDER BY work_date
+    </select>
+
+    <insert id="upsertQuota">
+        INSERT INTO hd_leave_quota (work_date, quota, updated_by)
+        VALUES (#{workDate}, #{quota}, #{updatedBy})
+        ON CONFLICT (work_date) DO UPDATE
+            SET quota      = EXCLUDED.quota,
+                updated_by = EXCLUDED.updated_by,
+                updated_at = now()
+    </insert>
+
+    <delete id="deleteQuota">
+        DELETE FROM hd_leave_quota
+        WHERE work_date = #{workDate}
+    </delete>
+
+    <!-- ========== 금지일 ========== -->
+
+    <select id="findForbidden" resultType="com.haedong.erp.domains.leave.LeaveForbidden">
+        SELECT work_date, memo
+        FROM hd_leave_forbidden
+        WHERE work_date BETWEEN #{from} AND #{to}
+        ORDER BY work_date
+    </select>
+
+    <insert id="insertForbidden">
+        INSERT INTO hd_leave_forbidden (work_date, memo, created_by)
+        VALUES (#{workDate}, #{memo}, #{createdBy})
+        ON CONFLICT (work_date) DO NOTHING
+    </insert>
+
+    <delete id="deleteForbidden">
+        DELETE FROM hd_leave_forbidden
+        WHERE work_date = #{workDate}
+    </delete>
+
+    <!-- ========== Block ========== -->
+
+    <select id="findBlocks" resultType="com.haedong.erp.domains.leave.LeaveBlock">
+        SELECT round_no, employee_name, memo
+        FROM hd_leave_block
+        WHERE leave_month = #{leaveMonth}
+        ORDER BY round_no, employee_name
+    </select>
+
+    <select id="existsBlock" resultType="boolean">
+        SELECT EXISTS (SELECT 1
+                       FROM hd_leave_block
+                       WHERE leave_month = #{leaveMonth}
+                         AND round_no = #{roundNo}
+                         AND employee_name = #{employeeName})
+    </select>
+
+    <delete id="deleteBlocks">
+        DELETE FROM hd_leave_block
+        WHERE leave_month = #{leaveMonth}
+    </delete>
+
+    <insert id="insertBlocks">
+        INSERT INTO hd_leave_block (leave_month, round_no, employee_name, memo, created_by)
+        VALUES
+        <foreach collection="blocks" item="block" separator=",">
+            (#{leaveMonth}, #{block.roundNo}, #{block.employeeName}, #{block.memo}, #{createdBy})
+        </foreach>
+    </insert>
+
+    <!-- ========== 신청 ========== -->
+
+    <!-- comfort_recorded: 위로휴가 메뉴에 같은 기사·같은 날짜 사용 기록이 있는지 -->
+    <sql id="requestColumns">
+        r.id, r.employee_name, r.work_date, r.round_no, r.leave_type, r.base_shift, r.status, r.memo,
+        r.created_at, r.decided_at, d.name AS decided_by_name,
+        EXISTS (SELECT 1
+                FROM hd_comfort_use u
+                         JOIN hd_employee ue ON ue.id = u.employee_id
+                WHERE ue.name = r.employee_name
+                  AND u.used_on = r.work_date) AS comfort_recorded
+    </sql>
+
+    <select id="findRequests" resultType="com.haedong.erp.domains.leave.LeaveRequest">
+        SELECT <include refid="requestColumns"/>
+        FROM hd_leave_request r
+                 LEFT JOIN hd_employee d ON d.id = r.decided_by
+        WHERE r.work_date BETWEEN #{from} AND #{to}
+        ORDER BY r.work_date, r.round_no, r.id
+    </select>
+
+    <select id="findRequestsOf" resultType="com.haedong.erp.domains.leave.LeaveRequest">
+        SELECT <include refid="requestColumns"/>
+        FROM hd_leave_request r
+                 LEFT JOIN hd_employee d ON d.id = r.decided_by
+        WHERE r.employee_name = #{employeeName}
+          AND r.work_date BETWEEN #{from} AND #{to}
+        ORDER BY r.work_date, r.id
+    </select>
+
+    <select id="findRequest" resultType="com.haedong.erp.domains.leave.LeaveRequest">
+        SELECT <include refid="requestColumns"/>
+        FROM hd_leave_request r
+                 LEFT JOIN hd_employee d ON d.id = r.decided_by
+        WHERE r.id = #{id}
+    </select>
+
+    <!-- 바깥 조인의 NULL 쪽은 잠글 수 없어서 신청 표만 잠근다 (FOR UPDATE OF r) -->
+    <select id="lockRequest" resultType="com.haedong.erp.domains.leave.LeaveRequest">
+        SELECT <include refid="requestColumns"/>
+        FROM hd_leave_request r
+                 LEFT JOIN hd_employee d ON d.id = r.decided_by
+        WHERE r.id = #{id}
+        FOR UPDATE OF r
+    </select>
+
+    <select id="existsActiveRequest" resultType="boolean">
+        SELECT EXISTS (SELECT 1
+                       FROM hd_leave_request
+                       WHERE employee_name = #{employeeName}
+                         AND work_date = #{workDate}
+                         AND status IN ('APPLIED', 'WON'))
+    </select>
+
+    <insert id="insertRequest">
+        INSERT INTO hd_leave_request
+            (employee_name, work_date, round_no, leave_type, base_shift, status, memo,
+             created_by, decided_by, decided_at)
+        VALUES (#{employeeName}, #{workDate}, #{roundNo}, #{leaveType}, #{baseShift}, #{status}, #{memo},
+                #{createdBy}, #{decidedBy},
+                <choose>
+                    <when test="decidedBy != null">now()</when>
+                    <otherwise>NULL</otherwise>
+                </choose>)
+    </insert>
+
+    <!-- memo 가 null 이면 기존 메모를 그대로 둔다 -->
+    <update id="updateStatus">
+        UPDATE hd_leave_request
+        SET status     = #{status},
+            decided_by = #{decidedBy},
+            decided_at = now(),
+            memo       = COALESCE(#{memo}, memo),
+            updated_at = now()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatuses">
+        UPDATE hd_leave_request
+        SET status     = #{status},
+            decided_by = #{decidedBy},
+            decided_at = now(),
+            updated_at = now()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <select id="countUnrecordedComfort" resultType="int">
+        SELECT COUNT(*)
+        FROM hd_leave_request r
+        WHERE r.employee_name = #{employeeName}
+          AND r.leave_type = 'COMFORT'
+          AND r.status IN ('APPLIED', 'WON')
+          AND r.work_date BETWEEN #{from} AND #{to}
+          AND NOT EXISTS (SELECT 1
+                          FROM hd_comfort_use u
+                                   JOIN hd_employee ue ON ue.id = u.employee_id
+                          WHERE ue.name = r.employee_name
+                            AND u.used_on = r.work_date)
+    </select>
+
+    <!-- ========== 직원 이름 변경 ========== -->
+
+    <update id="renameRequests">
+        UPDATE hd_leave_request
+        SET employee_name = #{newName}
+        WHERE employee_name = #{oldName}
+    </update>
+
+    <update id="renameBlocks">
+        UPDATE hd_leave_block
+        SET employee_name = #{newName}
+        WHERE employee_name = #{oldName}
+    </update>
+</mapper>

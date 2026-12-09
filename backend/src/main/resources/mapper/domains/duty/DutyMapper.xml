@@ -51,6 +51,14 @@
         WHERE work_date BETWEEN #{fromDate} AND #{toDate}
     </select>
 
+    <!-- 휴무신청의 살아 있는 신청 (한 기사·한 날짜에 하나뿐: 부분 UNIQUE 인덱스) -->
+    <select id="findActiveLeaves" resultType="com.haedong.erp.domains.duty.DutyLeaveMark">
+        SELECT employee_name, work_date, leave_type, status
+        FROM hd_leave_request
+        WHERE work_date BETWEEN #{fromDate} AND #{toDate}
+          AND status IN ('APPLIED', 'WON')
+    </select>
+
     <!-- ========== 이름 변경 ========== -->
 
     <update id="renameStarts">

@@ -8,6 +8,9 @@ import com.haedong.erp.domains.duty.Shift;
  * - overridden: 수동 수정한 칸
  * - cycleDay: 시작점으로 계산한 그날의 주기 일차 (미설정이면 null)
  * - startChanged: 이날부터 새 시작점이 적용됨 (전날과 적용 시작점이 다름)
+ * - leaveType: 휴무신청이 있으면 종류 (PRE, SELECT, COMFORT, ANNUAL, ABSENCE), 없으면 null
+ * - leaveConfirmed: 휴무가 확정(WON)인지. false 면 아직 신청 중(APPLIED)
  */
-public record DutyCell(Shift shift, boolean overridden, Integer cycleDay, boolean startChanged) {
+public record DutyCell(Shift shift, boolean overridden, Integer cycleDay, boolean startChanged,
+                       String leaveType, boolean leaveConfirmed) {
 }

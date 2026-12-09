@@ -68,6 +68,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/route-rosters/**").hasRole("ADMIN")
                         // 단축·심야: 조회는 로그인한 누구나, 저장은 관리자 이상
                         .requestMatchers(HttpMethod.PUT, "/api/special-duty/**").hasRole("ADMIN")
+                        // 공휴일: 조회는 로그인한 누구나, 등록·삭제는 관리자 이상
+                        .requestMatchers(HttpMethod.POST, "/api/holidays/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/holidays/**").hasRole("ADMIN")
+                        // 휴무신청 관리는 관리자 이상. 기사 본인 신청(/api/leave/**)은 로그인한 누구나
+                        .requestMatchers("/api/leave-admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception

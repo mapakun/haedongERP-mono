@@ -37,6 +37,7 @@ public class DutyService {
         Map<String, Map<LocalDate, Shift>> overridesByName = dutyMapper.findOverrides(from, to).stream()
                 .collect(Collectors.groupingBy(DutyOverride::getEmployeeName,
                         Collectors.toMap(DutyOverride::getWorkDate, DutyOverride::getShift)));
+        Map<String, Map<LocalDate, DutyLeaveMark>> leavesByName = leavesByName(from, to, null);
 
         List<DutyRosterRow> rows = dutyMapper.findDrivers().stream()
                 .map(driver -> new DutyRosterRow(
@@ -44,7 +45,8 @@ public class DutyService {
                         driver.getSeniorityNo(),
                         cells(from, to,
                                 startsByName.getOrDefault(driver.getName(), List.of()),
-                                overridesByName.getOrDefault(driver.getName(), Map.of()))))
+                                overridesByName.getOrDefault(driver.getName(), Map.of()),
+                                leavesByName.getOrDefault(driver.getName(), Map.of()))))
                 .toList();
 
         return new DutyRosterResponse(year, month, yearMonth.lengthOfMonth(), rows);
@@ -70,12 +72,14 @@ public class DutyService {
                 .filter(override -> names.contains(override.getEmployeeName()))
                 .collect(Collectors.groupingBy(DutyOverride::getEmployeeName,
                         Collectors.toMap(DutyOverride::getWorkDate, DutyOverride::getShift)));
+        Map<String, Map<LocalDate, DutyLeaveMark>> leavesByName = leavesByName(from, to, names);
 
         Map<String, List<DutyCell>> result = new HashMap<>();
         for (String name : names) {
             result.put(name, cells(from, to,
                     startsByName.getOrDefault(name, List.of()),
-                    overridesByName.getOrDefault(name, Map.of())));
+                    overridesByName.getOrDefault(name, Map.of()),
+                    leavesByName.getOrDefault(name, Map.of())));
         }
         return result;
     }
@@ -144,8 +148,8 @@ public class DutyService {
      * 날짜별 근무: ① 수동 수정 → ② 시작점으로 계산한 패턴 → ③ 미설정(null)
      * 전날과 적용 시작점이 다르면 "시작점 변경일"로 표시한다.
      */
-    private List<DutyCell> cells(LocalDate from, LocalDate to,
-                                 List<DutyStart> starts, Map<LocalDate, Shift> overrides) {
+    private List<DutyCell> cells(LocalDate from, LocalDate to, List<DutyStart> starts,
+                                 Map<LocalDate, Shift> overrides, Map<LocalDate, DutyLeaveMark> leaves) {
         List<DutyCell> cells = new ArrayList<>();
         // 1일의 변경 여부를 알려면 전달 말일의 적용 시작점부터 알아야 한다
         Optional<DutyStart> previous = DutyPattern.appliedStart(from.minusDays(1), starts);
@@ -161,15 +165,27 @@ public class DutyService {
                     && !applied.map(DutyStart::getId).equals(previous.map(DutyStart::getId));
 
             Shift overridden = overrides.get(date);
+            DutyLeaveMark leave = leaves.get(date);
             cells.add(new DutyCell(
                     overridden != null ? overridden : patternShift,
                     overridden != null,
                     cycleDay,
-                    startChanged));
+                    startChanged,
+                    leave == null ? null : leave.getLeaveType(),
+                    leave != null && "WON".equals(leave.getStatus())));
 
             previous = applied;
         }
         return cells;
+    }
+
+    /** 휴무신청의 살아 있는 신청: 이름 → 날짜 → 휴무 (names 가 null 이면 모든 기사) */
+    private Map<String, Map<LocalDate, DutyLeaveMark>> leavesByName(LocalDate from, LocalDate to,
+                                                                 Set<String> names) {
+        return dutyMapper.findActiveLeaves(from, to).stream()
+                .filter(leave -> names == null || names.contains(leave.getEmployeeName()))
+                .collect(Collectors.groupingBy(DutyLeaveMark::getEmployeeName,
+                        Collectors.toMap(DutyLeaveMark::getWorkDate, leave -> leave, (a, b) -> a)));
     }
 
     private static YearMonth toYearMonth(int year, int month) {

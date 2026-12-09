@@ -1,3 +1,5 @@
+import type { LeaveType } from '@/domains/leave/leave.types'
+
 export type Shift = 'MORNING' | 'AFTERNOON' | 'OFF'
 
 export const shiftLabel: Record<Shift, string> = {
@@ -39,13 +41,16 @@ export interface DutyStartBulkRequest {
 
 /**
  * shift 가 null 이면 근무표 미설정. overridden 이면 수동 수정한 칸.
- * cycleDay 는 시작점으로 계산한 그날의 주기 일차, startChanged 면 이날부터 새 시작점
+ * cycleDay 는 시작점으로 계산한 그날의 주기 일차, startChanged 면 이날부터 새 시작점.
+ * leaveType 은 휴무신청이 있으면 종류(없으면 null), leaveConfirmed 면 확정(아니면 신청 중)
  */
 export interface DutyCell {
   shift: Shift | null
   overridden: boolean
   cycleDay: number | null
   startChanged: boolean
+  leaveType: LeaveType | null
+  leaveConfirmed: boolean
 }
 
 export interface DutyRosterRow {

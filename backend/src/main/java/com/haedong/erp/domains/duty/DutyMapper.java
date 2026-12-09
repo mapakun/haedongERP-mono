@@ -25,6 +25,10 @@ public interface DutyMapper {
     List<DutyOverride> findOverrides(@Param("fromDate") LocalDate fromDate,
                                      @Param("toDate") LocalDate toDate);
 
+    // 휴무신청: 기간 안의 살아 있는 신청 (근무표 칸에 표시용)
+    List<DutyLeaveMark> findActiveLeaves(@Param("fromDate") LocalDate fromDate,
+                                         @Param("toDate") LocalDate toDate);
+
     // 직원 이름이 바뀌면 근무표 데이터도 따라간다
     void renameStarts(@Param("oldName") String oldName, @Param("newName") String newName);
 

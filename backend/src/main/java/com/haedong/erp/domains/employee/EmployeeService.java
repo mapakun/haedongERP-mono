@@ -10,6 +10,7 @@ import com.haedong.erp.domains.employee.dto.EmployeeRetireRequest;
 import com.haedong.erp.domains.employee.dto.EmployeeSaveRequest;
 import com.haedong.erp.domains.employee.dto.EmployeeSearchRequest;
 import com.haedong.erp.domains.employee.dto.EmployeeSummaryResponse;
+import com.haedong.erp.domains.leave.LeaveAdminService;
 import com.haedong.erp.domains.routeroster.RouteRosterService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,7 @@ public class EmployeeService {
     private final EmployeeMapper employeeMapper;
     private final DutyService dutyService;
     private final RouteRosterService routeRosterService;
+    private final LeaveAdminService leaveAdminService;
 
     @Transactional(readOnly = true)
     public PageResponse<EmployeeSummaryResponse> search(EmployeeSearchRequest request) {
@@ -76,6 +78,7 @@ public class EmployeeService {
             employeeMapper.renameDriver(oldName, employee.getName());
             dutyService.renameEmployee(oldName, employee.getName());
             routeRosterService.renameEmployee(oldName, employee.getName());
+            leaveAdminService.renameEmployee(oldName, employee.getName());
         }
         saveDriverInfo(employee.getName(), request);
     }
